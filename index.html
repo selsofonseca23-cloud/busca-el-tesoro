@@ -4242,9 +4242,11 @@ const futStart=(mode,o)=>{if(!FB.on)return;o=o||{};closeModal(true);try{stopEmot
  FUT.m=m;FB.idle.forEach(p=>p.c.visible=false);
  const cnt={a:0,b:0};
  roster.forEach(r=>{const p={id:r.id,tm:r.tm,human:!!r.human,n:r.n||'Jugador',slot:cnt[r.tm]++,isMe:r.id===meId,vx:0,vz:0,tx:0,tz:0,ry:0,cd:0,seen:Date.now(),kt:0};
-  if(!p.isMe){const lk=r.look&&r.human?r.look:fbLook(TCOL[r.tm].concat(['#1b2433']));p.c=fbChar(lk);const nm=r.human?p.n:'🤖 '+(r.tm==='a'?'Compañero':'Rival');p.lab=label(nm,0,0,0,TLAB[r.tm]);p.lab.s.scale.set(2.6,.52,1)}
+  if(!p.isMe){const lk=r.look&&r.human?r.look:fbLook(TCOL[r.tm].concat(['#1b2433']));p.c=fbChar(lk);/* los compu no llevan nombre: ya se distinguen por el color del equipo */if(r.human){p.lab=label(p.n,0,0,0,TLAB[r.tm]);p.lab.s.scale.set(2.6,.52,1)}}
   m.pl.push(p)});
  m.me=m.pl.find(p=>p.isMe);
+ /* aro del color del equipo en los pies de cada jugador de verdad (vos incluido): así se ve de qué equipo es aunque lleve su propia ropa */
+ m.pl.forEach(p=>{if(!(p.isMe||p.human))return;try{const rg=new THREE.Mesh(new THREE.RingGeometry(.7,.98,40),new THREE.MeshBasicMaterial({color:TCOL[p.tm][0],transparent:true,opacity:.95,side:THREE.DoubleSide,depthWrite:false}));rg.rotation.x=-Math.PI/2;rg.renderOrder=3;p.ring=rg;scene.add(rg)}catch(e){}});
  fuReset(true);fuHud(1);
  const oppHum=m.pl.filter(p=>p.tm!==m.myTm&&p.human);
  fuEl('fhA').textContent=n===1?(m.myTm==='a'?'TÚ':(oppHum[0]?oppHum[0].n:'COMPU')).slice(0,12):TNAME.a+(m.myTm==='a'?' ★':'');
@@ -4267,7 +4269,7 @@ const fuEnd=(why)=>{const m=FUT.m;if(!m||m.done)return;m.done=1;m.st='end';const
  if(rw){earn(rw);save();sfx('big');fbCheer(1)}fuBig(title,'fbg '+cls,3);
  setTimeout(()=>{if(!FUT.m||FUT.m!==m)return;modal(title,`<p class="big">${my} - ${ot}</p><p class="center">${esc(txt)}</p>${rw?`<p class="center" style="font-weight:900;font-size:18px">💰 +${fmt(rw)} monedas</p>`:''}<div class="row">${m.mode==='cpu'?`<button class="hb gold" data-fu="again" data-n="${m.n}">Revancha</button>`:'<button class="hb gold" data-fu="menu">Otro partido</button>'}<button class="hb" data-fu="out">Salir</button></div>`,cls==='win'?'#1f9e5a':cls==='lose'?'#d6195c':'#e3cc9a','futend')},1800)};
 const futLeave=(quiet)=>{const m=FUT.m;if(!m)return;if(m.mode==='net'&&!m.done){try{fuRef('g/'+m.gid+'/q/'+fuMyId()).set(1)}catch(e){}if(m.host)try{fuRef('g/'+m.gid+'/st').set('end')}catch(e){}}fuNetClose(m);
- m.pl.forEach(p=>{try{if(p.c&&p.c.parent)p.c.parent.remove(p.c)}catch(e){}try{if(p.lab)scene.remove(p.lab.s)}catch(e){}});FUT.m=null;fuHud(0);fuBig('');FB.idle.forEach(p=>{p.c.visible=true});const b=FB.b;b.x=0;b.z=0;b.vx=b.vz=b.vy=0;b.y=FBR;FB.reset=0;
+ m.pl.forEach(p=>{try{if(p.ring&&p.ring.parent)p.ring.parent.remove(p.ring)}catch(e){}try{if(p.c&&p.c.parent)p.c.parent.remove(p.c)}catch(e){}try{if(p.lab)scene.remove(p.lab.s)}catch(e){}});FUT.m=null;fuHud(0);fuBig('');FB.idle.forEach(p=>{p.c.visible=true});const b=FB.b;b.x=0;b.z=0;b.vx=b.vz=b.vy=0;b.y=FBR;FB.reset=0;
  P.position.set(FUT.x+FUT.hw+2,FB.y,FUT.z);camFollow.copy(P.position);fbBoard('LOCAL','VISITA',0,0,'')};
 const futClear=()=>{try{if(CROWD.g)CROWD.g.gain.setTargetAtTime(0,AC.currentTime,.1)}catch(e){}try{if(FB.refc&&FB.refc.lab)scene.remove(FB.refc.lab.s)}catch(e){}FB.refc=null;try{if(FUT.m)futLeave()}catch(e){FUT.m=null;fuHud(0)}try{futSearchStop()}catch(e){}FB.on=0;FB.idle=[];FB.fans=[];FB.ball=null;FB.grp=null;FB.board=null};
 /* la compu: el más cercano del equipo va por la pelota, los demás se acomodan */
@@ -4306,9 +4308,10 @@ const futStep=(dt,t)=>{if(!FB.on||!FB.grp)return;const far=Math.hypot(P.position
   else if(m.st==='goal')fbBallStep(dt)}
  else fuNetBall(m,dt);
  fbBallDraw(dt);fbKickPose(P,dt);fbFans(dt,t);
+ m.pl.forEach(p=>{if(!p.ring)return;if(p.isMe)p.ring.position.set(P.position.x,FB.y+.2,P.position.z);else if(p.c)p.ring.position.set(FUT.x+p.c.position.x,FB.y+.2,FUT.z+p.c.position.z)});
  if(Math.floor(m.tl)!==m.tlS){m.tlS=Math.floor(m.tl);fuScore()}
  if(m.mode==='net'){m.sendT-=dt;if(m.sendT<=0){m.sendT=m.host?.1:.12;fuNetSend(m)}
-  if(m.host){const now=Date.now();m.pl.forEach(p=>{if(p.human&&!p.isMe&&now-p.seen>15000){p.human=false;p.lab&&scene.remove(p.lab.s);p.lab=label('🤖 '+p.n+' (se fue)',0,0,0,TLAB[p.tm]);p.lab.s.scale.set(2.6,.52,1)}});
+  if(m.host){const now=Date.now();m.pl.forEach(p=>{if(p.human&&!p.isMe&&now-p.seen>15000){p.human=false;p.lab&&scene.remove(p.lab.s);p.lab=null}});
    if(!m.done&&m.pl.every(p=>p.tm===m.myTm||!p.human)&&m.pl.some(p=>p.tm!==m.myTm&&p.wasHuman))fuEnd('left')}
   else if(Date.now()-m.seenS>12000&&!m.done)fuEnd('host')}};
 /* ---------- en línea: la red ---------- */
@@ -4316,7 +4319,7 @@ const fuRef=p=>NET.db.ref('futbol/'+p);const cleanL=o=>{try{return JSON.parse(JS
 const fuNetOpen=m=>{const base=fuRef('g/'+m.gid),on=(p,f)=>{const r=base.child(p);r.on('value',s=>{try{f(s.val())}catch(e){console.warn('futbol',e)}});m.refs.push(r)};const me=fuMyId();
  m.pl.forEach(p=>{if(p.human&&!p.isMe)p.wasHuman=1});
  on('p',v=>{if(!v)return;Object.keys(v).forEach(u=>{if(u===me)return;const p=m.pl.find(q=>q.id===u);if(!p||!p.human)return;const s=v[u];p.tx=s.x;p.tz=s.z;p.ry=s.ry;p.seen=Date.now();if(s.k&&s.k!==p.kt){p.kt=s.k;p.c.userData.kick=.35}})});
- on('q',v=>{if(!v)return;Object.keys(v).forEach(u=>{if(u===me)return;const p=m.pl.find(q=>q.id===u);if(p&&p.human){p.human=false;p.seen=0;try{scene.remove(p.lab.s)}catch(e){}p.lab=label('🤖 '+p.n+' (se fue)',0,0,0,TLAB[p.tm]);p.lab.s.scale.set(2.6,.52,1);toast(p.n+' se salió del partido')}})});
+ on('q',v=>{if(!v)return;Object.keys(v).forEach(u=>{if(u===me)return;const p=m.pl.find(q=>q.id===u);if(p&&p.human){p.human=false;p.seen=0;try{scene.remove(p.lab.s)}catch(e){}p.lab=null;toast(p.n+' se salió del partido')}})});
  if(m.host)on('k',v=>{if(!v)return;Object.keys(v).forEach(u=>{const k=v[u];if(!k||k.n<=(m.kk[u]||0))return;m.kk[u]=k.n;const p=m.pl.find(q=>q.id===u);if(p&&m.st==='play'&&p.c){fbKickBall(p.c.position.x,p.c.position.z,k.dx,k.dz,17,2.2)}})});
  else{on('st',v=>{if(v==='end'&&!m.done&&!m.ended){m.ended=1;setTimeout(()=>{if(FUT.m===m&&!m.done)fuEnd(m.lastSnap&&m.lastSnap.st==='end'?null:'host')},900)}});
   on('s',v=>{if(!v)return;m.ns=v;m.nsT=performance.now();m.seenS=Date.now();m.lastSnap=v;
